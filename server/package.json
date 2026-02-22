@@ -1,7 +1,7 @@
 {
-    "name": "mbm-proassess-server",
+    "name": "mbm-proaccess-server",
     "version": "1.0.0",
-    "description": "Backend for MBM ProAssess",
+    "description": "Backend for MBM ProAccess",
     "main": "index.js",
     "scripts": {
         "start": "node index.js"

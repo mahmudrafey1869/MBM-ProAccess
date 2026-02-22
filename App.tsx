@@ -2,10 +2,11 @@
 import React, { useState, useEffect } from 'react';
 import { SECTIONS, LIKERT_SCALE, EMPLOYEES_LIST } from './constants';
 import { Employee, AssessmentData, ComparativeAssessmentData } from './types';
+import { calculateArchetype } from './archetypes';
 import { EmployeeSearch } from './components/EmployeeSearch';
 import { RadarChart } from './components/RadarChart';
 
-type View = 'home' | 'individual-setup' | 'individual-form' | 'individual-results' | 'history' | 'comparative-setup' | 'comparative-drag' | 'comparative-results';
+type View = 'home' | 'individual-setup' | 'manual' | 'individual-form' | 'individual-results' | 'history' | 'comparative-setup' | 'comparative-drag' | 'comparative-results';
 
 
 
@@ -109,20 +110,53 @@ export default function App() {
   const renderBackButton = (target: View) => (
     <button onClick={() => setView(target)} className="flex items-center text-slate-500 hover:text-indigo-600 font-bold transition-all mb-8 group">
       <span className="mr-2 group-hover:-translate-x-1 transition-transform">←</span>
-      <span className="text-sm uppercase tracking-widest">Back to {target === 'home' ? 'Dashboard' : 'Setup'}</span>
+      <span className="text-sm uppercase tracking-widest">Back to {target === 'home' ? 'Dashboard' : target === 'individual-setup' ? 'Setup' : 'Manual'}</span>
     </button>
+  );
+
+  const renderManual = () => (
+    <div className="max-w-4xl mx-auto px-4 py-16">
+      {renderBackButton('individual-setup')}
+      <div className="bg-white p-12 rounded-[2.5rem] shadow-2xl border border-slate-100">
+        <h2 className="text-4xl font-black text-slate-900 mb-8 tracking-tight">Assessor's Grading Manual</h2>
+        <div className="prose prose-slate max-w-none mb-12">
+          <p className="text-lg text-slate-600 mb-6">This manual uses a 5-point Likert scale for all evaluations. While qualitative labels are used to describe behavior, each point carries an assigned numerical score from 1 to 5.</p>
+          <div className="grid grid-cols-5 gap-4 mb-8">
+            {[
+              { score: 1, label: 'Very Low' },
+              { score: 2, label: 'Low' },
+              { score: 3, label: 'Average' },
+              { score: 4, label: 'High' },
+              { score: 5, label: 'Very High' }
+            ].map(item => (
+              <div key={item.score} className="p-4 bg-slate-50 rounded-2xl text-center border border-slate-100 hover:border-indigo-200 transition-colors">
+                <div className="text-2xl font-black text-indigo-600 mb-1">{item.score}</div>
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{item.label}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-slate-600 leading-relaxed mb-4">Please evaluate the individual based on observed evidence. Use the detailed examples provided in each section to ensure scoring consistency across all candidates.</p>
+        </div>
+        <button
+          onClick={() => setView('individual-form')}
+          className="w-full py-5 bg-slate-900 text-white rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-600 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-indigo-200/50"
+        >
+          I have read and understood - Begin Assessment
+        </button>
+      </div>
+    </div>
   );
 
   const renderHome = () => (
     <div className="max-w-6xl mx-auto px-4 py-16">
       <header className="mb-16 text-center">
         <div className="inline-block px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-xs font-black uppercase tracking-[0.2em] mb-4">Enterprise Edition</div>
-        <h1 className="text-5xl font-black text-slate-900 mb-4 tracking-tight">MBM ProAssess</h1>
+        <h1 className="text-5xl font-black text-slate-900 mb-4 tracking-tight">MBM ProAccess</h1>
         <p className="text-slate-500 text-xl max-w-2xl mx-auto leading-relaxed">Executive talent benchmarking & assessment platform.</p>
       </header>
       <div className="grid md:grid-cols-3 gap-8">
         {[
-          { id: 'individual-setup', title: 'Individual', subtitle: 'Detailed Review', desc: '11-dimension evaluation of a specific candidate.', icon: '👤' },
+          { id: 'individual-setup', title: 'Individual', subtitle: 'Detailed Review', desc: '10-dimension evaluation of a specific candidate.', icon: '👤' },
           { id: 'comparative-setup', title: 'Comparative', subtitle: 'Relative Ranking', desc: 'Benchmark multiple candidates together.', icon: '📊' },
           { id: 'history', title: 'Archive', subtitle: 'History & Analytics', desc: 'Access stored records and cross-assessor data.', icon: '📜' }
         ].map(card => (
@@ -174,23 +208,32 @@ export default function App() {
               </div>
               <div className="p-10 space-y-10">
                 {section.questions.map((q, qIdx) => (
-                  <div key={qIdx}>
-                    <p className="text-slate-700 font-bold mb-6">{q}</p>
+                  <div key={qIdx} className="space-y-6">
+                    <p className="text-slate-700 font-bold">{q}</p>
                     <div className="grid grid-cols-5 gap-3">
-                      {LIKERT_SCALE.map((scale) => (
-                        <button
-                          key={scale.value}
-                          onClick={() => handleScoreChange(section.id, qIdx, scale.value)}
-                          className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all ${currentIndividualScores[section.id]?.[qIdx] === scale.value
+                      {LIKERT_SCALE.map((scale, sIdx) => (
+                        <div key={scale.value} className="flex flex-col h-full">
+                          <button
+                            onClick={() => handleScoreChange(section.id, qIdx, scale.value)}
+                            className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all h-20 ${currentIndividualScores[section.id]?.[qIdx] === scale.value
                               ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg'
                               : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'
-                            }`}
-                        >
-                          <span className="text-xl font-black mb-1">{scale.value}</span>
-                          <span className="text-[8px] font-black uppercase tracking-widest text-center leading-tight">
-                            {scale.label}
-                          </span>
-                        </button>
+                              }`}
+                          >
+                            <span className="text-xl font-black mb-1">{scale.value}</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest text-center leading-tight">
+                              {scale.label}
+                            </span>
+                          </button>
+                          {section.examples && section.examples[qIdx] && (
+                            <div className={`mt-3 p-3 rounded-xl text-[10px] leading-relaxed italic transition-colors h-24 overflow-y-auto ${currentIndividualScores[section.id]?.[qIdx] === scale.value
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-100'
+                              : 'bg-slate-50 text-slate-500 border border-transparent'
+                              }`}>
+                              {section.examples[qIdx][sIdx]}
+                            </div>
+                          )}
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -221,6 +264,7 @@ export default function App() {
     const res = assessments.find(a => a.id === activeResultId) || assessments[0];
     if (!res) return null;
     const { percentage, radarData } = calculateResults(res);
+    const archetype = calculateArchetype(res.scores);
 
     return (
       <div className="max-w-5xl mx-auto py-12 px-4 animate-in zoom-in-95">
@@ -239,6 +283,25 @@ export default function App() {
           </div>
           <div className="bg-white p-6 rounded-[3rem] shadow-sm border border-slate-100 flex items-center justify-center">
             <RadarChart data={radarData} width={400} height={400} />
+          </div>
+        </div>
+
+        <div className="bg-slate-900 text-white rounded-[2.5rem] shadow-2xl overflow-hidden mb-12">
+          <div className="p-10 border-b border-white/10 relative overflow-hidden">
+            <div className="absolute top-0 right-0 p-8 opacity-5 text-8xl font-black pointer-events-none">⭐</div>
+            <h3 className="text-xs font-black text-indigo-400 uppercase tracking-widest mb-2">Leadership Archetype</h3>
+            <h2 className="text-4xl font-black mb-3">{archetype.name}</h2>
+            <p className="text-lg text-slate-300 italic font-serif">"{archetype.tagline}"</p>
+          </div>
+          <div className="p-10 grid md:grid-cols-2 gap-8">
+            <div>
+              <h4 className="text-sm font-black text-indigo-300 uppercase tracking-widest mb-3">Narrative Feedback</h4>
+              <p className="text-slate-300 leading-relaxed text-sm">{archetype.feedback}</p>
+            </div>
+            <div className="bg-white/5 rounded-2xl p-6 border border-white/10">
+              <h4 className="text-sm font-black text-emerald-400 uppercase tracking-widest mb-3">Development Path</h4>
+              <p className="text-slate-300 leading-relaxed text-sm">{archetype.developmentPath}</p>
+            </div>
           </div>
         </div>
 
@@ -445,16 +508,46 @@ export default function App() {
     );
   };
 
+
+
   const renderIndividualSetup = () => (
-    <div className="max-w-2xl mx-auto py-12 px-4">
+    <div className="max-w-4xl mx-auto px-4 py-16">
       {renderBackButton('home')}
-      <div className="bg-white p-10 rounded-[2.5rem] shadow-xl border border-slate-100">
-        <h2 className="text-3xl font-black text-slate-900 mb-2">Individual Setup</h2>
-        <div className="space-y-8 mt-10">
-          <EmployeeSearch label="Select Assessor" onSelect={setAssessor} />
-          {assessor && <EmployeeSearch label="Select Candidate" onSelect={setTargetEmployee} excludeIds={[assessor["Associate ID"]]} />}
-          {assessor && targetEmployee && <button onClick={() => { setCurrentIndividualScores({}); setActiveResultId(null); setView('individual-form'); }} className="w-full bg-slate-900 text-white py-5 rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl">Begin Evaluation</button>}
+      <div className="grid gap-8">
+        <div className="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
+          <div className="text-xs font-bold text-indigo-500 uppercase tracking-widest mb-2">Assessor</div>
+          <h3 className="text-2xl font-black text-slate-900 mb-6">Who are you?</h3>
+          <EmployeeSearch onSelect={(e) => setAssessor(e)} placeholder="Search your name..." />
+          {assessor && (
+            <div className="mt-6 p-6 bg-slate-50 rounded-2xl border border-indigo-100 animate-in fade-in slide-in-from-top-2">
+              <div className="font-black text-slate-900">{assessor.Name}</div>
+              <div className="text-sm text-slate-500">{assessor.Designation} • {assessor.Department}</div>
+            </div>
+          )}
         </div>
+
+        {assessor && (
+          <div className="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100 animate-in fade-in slide-in-from-top-4 duration-500">
+            <div className="text-xs font-bold text-indigo-500 uppercase tracking-widest mb-2">Candidate</div>
+            <h3 className="text-2xl font-black text-slate-900 mb-6">Who are you assessing?</h3>
+            <EmployeeSearch onSelect={(e) => setTargetEmployee(e)} placeholder="Search candidate name..." />
+            {targetEmployee && (
+              <div className="mt-6 p-6 bg-slate-50 rounded-2xl border border-indigo-100 animate-in fade-in slide-in-from-top-2">
+                <div className="font-black text-slate-900">{targetEmployee.Name}</div>
+                <div className="text-sm text-slate-500">{targetEmployee.Designation} • {targetEmployee.Department}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {assessor && targetEmployee && (
+          <button
+            onClick={() => setView('manual')}
+            className="py-6 bg-slate-900 text-white rounded-[2rem] font-black uppercase tracking-widest hover:bg-indigo-600 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-indigo-200/50 animate-in fade-in slide-in-from-top-6 duration-700"
+          >
+            Review Grading Manual
+          </button>
+        )}
       </div>
     </div>
   );
@@ -503,7 +596,7 @@ export default function App() {
       <div className="max-w-xl mx-auto py-12 px-4 animate-in fade-in">
         {renderBackButton('comparative-setup')}
         <header className="text-center mb-12">
-          <div className="inline-block px-5 py-2 bg-indigo-50 text-indigo-700 rounded-full text-[10px] font-black uppercase tracking-[0.3em] mb-4">Dimension {compStep + 1} / 11</div>
+          <div className="inline-block px-5 py-2 bg-indigo-50 text-indigo-700 rounded-full text-[10px] font-black uppercase tracking-[0.3em] mb-4">Dimension {compStep + 1} / 10</div>
           <h2 className="text-4xl font-black text-slate-900 mb-2 tracking-tight">{currentSection.title}</h2>
           <p className="text-slate-400 text-sm italic">Drag candidates to rank relative performance.</p>
         </header>
@@ -535,7 +628,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto h-20 flex items-center justify-between">
           <div className="flex items-center space-x-4 cursor-pointer group" onClick={() => setView('home')}>
             <div className="w-11 h-11 bg-slate-900 rounded-[1rem] flex items-center justify-center text-white font-black text-lg group-hover:rotate-12 transition-transform shadow-lg">PA</div>
-            <span className="font-black text-slate-900 tracking-tighter text-2xl">PRO<span className="text-indigo-600">ASSESS</span></span>
+            <span className="font-black text-slate-900 tracking-tighter text-2xl">PRO<span className="text-indigo-600">ACCESS</span></span>
           </div>
           <button onClick={() => setView('history')} className="text-[10px] font-black text-slate-500 hover:text-indigo-600 uppercase tracking-[0.2em]">Stored Archives</button>
         </div>
@@ -543,6 +636,7 @@ export default function App() {
       <main className="pb-32">
         {view === 'home' && renderHome()}
         {view === 'individual-setup' && renderIndividualSetup()}
+        {view === 'manual' && renderManual()}
         {view === 'individual-form' && renderIndividualForm()}
         {view === 'individual-results' && renderIndividualResults()}
         {view === 'history' && renderHistory()}

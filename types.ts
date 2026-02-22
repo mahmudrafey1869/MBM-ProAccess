@@ -12,6 +12,7 @@ export interface Section {
   title: string;
   description: string;
   questions: string[];
+  examples?: string[][]; // examples[questionIndex][scoreIndex]
 }
 
 export interface AssessmentData {
