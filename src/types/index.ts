@@ -87,6 +87,7 @@ export interface ScoringResult {
 
 export type View =
     | "home"
+    | "dashboard"
     | "individual-setup"
     | "manual"
     | "individual-form"

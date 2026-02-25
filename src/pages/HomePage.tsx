@@ -63,11 +63,12 @@ export const HomePage: React.FC<Props> = ({ assessments, onNavigate }) => {
                     <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white text-xs">▩</div>
                     <h2 className="text-3xl font-black text-slate-900">Core Assessment Tools</h2>
                 </div>
-                <div className="grid md:grid-cols-3 gap-8">
+                <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
                     {([
                         { id: "individual-setup" as View, title: "Individual Assessment", desc: "Start a comprehensive review for a single manager. Evaluate key performance indicators and soft skills.", icon: "👤", color: "bg-blue-50" },
                         { id: "comparative-setup" as View, title: "Comparative Assessment", desc: "Perform side-by-side performance analysis of multiple team leads to identify potential leaders.", icon: "📊", color: "bg-indigo-50" },
                         { id: "history" as View, title: "Assessment History", desc: "Access and export historical reports. Track progress over fiscal quarters and download PDF summaries.", icon: "📜", color: "bg-slate-50" },
+                        { id: "dashboard" as View, title: "Leadership Analytics", desc: "View organization-wide leadership KPIs, competency gaps, and growth trends with customizable filters.", icon: "📈", color: "bg-emerald-50" },
                     ]).map((card) => (
                         <button key={card.id} onClick={() => onNavigate(card.id)} className="group bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100 hover:shadow-2xl hover:border-indigo-200 transition-all text-left flex flex-col h-full">
                             <div className={`w-14 h-14 ${card.color} rounded-2xl flex items-center justify-center text-2xl mb-8 group-hover:scale-110 transition-transform`}>{card.icon}</div>

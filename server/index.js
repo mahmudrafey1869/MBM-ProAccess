@@ -71,11 +71,21 @@ app.post('/api/assessments', async (req, res) => {
 
         // 1. Upsert Employee Details (To prevent FK constraint failures)
         const empSql = `
-            INSERT INTO employees (associate_id, name)
-            VALUES ($1, $2)
-            ON CONFLICT (associate_id) DO UPDATE SET name = EXCLUDED.name;
+            INSERT INTO employees (associate_id, name, designation, department, unit)
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (associate_id) DO UPDATE SET
+                name = EXCLUDED.name,
+                designation = COALESCE(EXCLUDED.designation, employees.designation),
+                department = COALESCE(EXCLUDED.department, employees.department),
+                unit = COALESCE(EXCLUDED.unit, employees.unit);
         `;
-        await client.query(empSql, [assessment.employeeId, assessment.employeeName || 'Unknown']);
+        await client.query(empSql, [
+            assessment.employeeId,
+            assessment.employeeName || 'Unknown',
+            assessment.employeeDesignation || null,
+            assessment.employeeDepartment || null,
+            assessment.employeeUnit || null,
+        ]);
 
         // 2. Insert Header
         const headerSql = `

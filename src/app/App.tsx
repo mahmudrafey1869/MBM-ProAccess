@@ -30,6 +30,7 @@ import { HistoryPage } from "../pages/HistoryPage";
 import { ComparativeSetupPage } from "../pages/ComparativeSetupPage";
 import { ComparativeDragPage } from "../pages/ComparativeDragPage";
 import { ComparativeReportPage } from "../pages/ComparativeReportPage";
+import { DashboardPage } from "../pages/DashboardPage";
 
 export default function App() {
     // ─── Global Navigation ────────────────────────────────────────────────────
@@ -64,6 +65,14 @@ export default function App() {
             case "home":
                 return (
                     <HomePage
+                        assessments={assessments}
+                        onNavigate={navigate}
+                    />
+                );
+
+            case "dashboard":
+                return (
+                    <DashboardPage
                         assessments={assessments}
                         onNavigate={navigate}
                     />
@@ -163,15 +172,19 @@ export default function App() {
         }
     };
 
+    const isDashboard = view === "dashboard";
+
     return (
         <ErrorBoundary>
-            <div className="min-h-screen bg-slate-50/30 font-sans text-slate-900">
-                <Navbar
-                    currentView={view}
-                    currentSectionIndex={assessmentForm.currentSectionIndex}
-                    onNavigate={navigate}
-                />
-                <main className="pb-32">{renderPage()}</main>
+            <div className={`min-h-screen font-sans text-slate-900 ${isDashboard ? '' : 'bg-slate-50/30'}`}>
+                {!isDashboard && (
+                    <Navbar
+                        currentView={view}
+                        currentSectionIndex={assessmentForm.currentSectionIndex}
+                        onNavigate={navigate}
+                    />
+                )}
+                <main className={isDashboard ? '' : 'pb-32'}>{renderPage()}</main>
             </div>
         </ErrorBoundary>
     );
