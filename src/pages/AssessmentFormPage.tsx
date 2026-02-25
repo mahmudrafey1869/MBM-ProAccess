@@ -41,7 +41,7 @@ export const AssessmentFormPage: React.FC<Props> = ({
     setActiveResultId,
 }) => {
     const { currentSection, currentSectionIndex, scores, setScore, isCurrentSectionComplete, isAllComplete, goToNextSection, goToPreviousSection } = form;
-    const { percentage, radarData } = calculateResults({ scores });
+    const { competencyScore, performanceScore, potentialScore, radarData } = calculateResults({ scores });
 
     const handleFinalize = () => {
         if (!assessor || !targetEmployee) return;
@@ -150,7 +150,7 @@ export const AssessmentFormPage: React.FC<Props> = ({
 
                             <div className="flex items-center gap-6">
                                 <p className="text-xs font-black text-slate-400 uppercase tracking-widest hidden xl:block">
-                                    {currentSection.title} • {currentSectionIndex + 1}/10
+                                    {currentSection.title} • {currentSectionIndex + 1}/{SECTIONS.length}
                                 </p>
                                 {currentSectionIndex < SECTIONS.length - 1 ? (
                                     <button
@@ -187,18 +187,23 @@ export const AssessmentFormPage: React.FC<Props> = ({
                         </div>
                         <div className="space-y-3">
                             <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                                <span className="text-[10px] font-bold text-slate-500 uppercase">Average Score</span>
-                                <span className="text-xl font-black text-indigo-600">{(percentage / 20).toFixed(1)} / 5.0</span>
+                                <span className="text-[10px] font-bold text-slate-500 uppercase">Core Competency</span>
+                                <span className="text-xl font-black text-indigo-600">{competencyScore}%</span>
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
-                                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Completion</span>
-                                    <span className="text-lg font-black text-slate-700 dark:text-slate-200">{percentage}%</span>
+                                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Performance</span>
+                                    <span className="text-lg font-black text-slate-700 dark:text-slate-200">{performanceScore}%</span>
                                 </div>
-                                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-indigo-600">
-                                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Status</span>
-                                    <span className="text-xs font-black uppercase tracking-tighter">{isAllComplete ? "Ready" : "In Progress"}</span>
+                                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-indigo-600 flex flex-col justify-between">
+                                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Potential</span>
+                                    <span className="text-lg font-black text-indigo-600">{potentialScore}%</span>
                                 </div>
+                            </div>
+                            <div className="w-full text-center mt-2">
+                                <span className={`text-[10px] font-black uppercase tracking-widest ${isAllComplete ? "text-emerald-500" : "text-amber-500"}`}>
+                                    {isAllComplete ? "✓ Ready to Finalize" : "In Progress"}
+                                </span>
                             </div>
                         </div>
                         <div className="mt-8 pt-6 border-t border-slate-50 dark:border-slate-800">

@@ -34,7 +34,7 @@ export const IndividualReportPage: React.FC<Props> = ({
         );
     }
 
-    const { percentage, radarData } = calculateResults({ scores: assessment.scores });
+    const { competencyScore, performanceScore, potentialScore, isHiPo, radarData } = calculateResults({ scores: assessment.scores });
     const archetype = calculateArchetype(assessment.scores);
 
     if (!archetype) return null;
@@ -69,9 +69,17 @@ export const IndividualReportPage: React.FC<Props> = ({
             <div className="max-w-7xl mx-auto px-6 pb-24 grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 relative z-10 mt-6 lg:min-h-[75vh] items-center">
                 {/* Left Column: Archetype Identity */}
                 <div className="space-y-8 animate-in slide-in-from-left-8 duration-700 ease-out">
-                    <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-200">
-                        <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
-                        <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-black">Identity Confirmed</span>
+                    <div className="flex flex-wrap items-center gap-4">
+                        <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-200">
+                            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+                            <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-black">Identity Confirmed</span>
+                        </div>
+                        {isHiPo && (
+                            <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+                                <span className="material-symbols-outlined text-sm">stars</span>
+                                <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-black">High Potential Leader</span>
+                            </div>
+                        )}
                     </div>
                     <div>
                         <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black leading-tight tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-indigo-300 drop-shadow-sm pb-2">
@@ -81,7 +89,21 @@ export const IndividualReportPage: React.FC<Props> = ({
                             "{archetype.tagline}"
                         </p>
                     </div>
-                    <div className="grid grid-cols-1 gap-6 mt-12 pt-8 border-t border-white/10">
+                    <div className="grid grid-cols-3 gap-4 mt-8">
+                        <div className="bg-white/5 backdrop-blur-md rounded-2xl p-6 border border-white/10 text-center">
+                            <h4 className="text-[9px] uppercase font-black tracking-widest text-slate-400 mb-2">Competency Index</h4>
+                            <div className="text-3xl font-black text-indigo-400">{competencyScore}%</div>
+                        </div>
+                        <div className="bg-white/5 backdrop-blur-md rounded-2xl p-6 border border-white/10 text-center">
+                            <h4 className="text-[9px] uppercase font-black tracking-widest text-slate-400 mb-2">Performance Rating</h4>
+                            <div className="text-3xl font-black text-emerald-400">{performanceScore}%</div>
+                        </div>
+                        <div className="bg-white/5 backdrop-blur-md rounded-2xl p-6 border border-white/10 text-center">
+                            <h4 className="text-[9px] uppercase font-black tracking-widest text-slate-400 mb-2">Leadership Potential</h4>
+                            <div className="text-3xl font-black text-amber-400">{potentialScore}%</div>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-6 mt-8 pt-8 border-t border-white/10">
                         <div className="bg-white/5 backdrop-blur-md rounded-[2rem] p-8 border border-white/10 hover:border-indigo-500/30 transition-colors">
                             <h3 className="text-xs uppercase font-black tracking-widest text-slate-400 mb-4 flex items-center gap-2">
                                 <span className="text-indigo-400">❖</span> Assessor Evaluation Summary

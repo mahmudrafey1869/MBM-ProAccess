@@ -52,14 +52,27 @@ export const HistoryPage: React.FC<Props> = ({
                     });
                     avgScores[section.id] = sums.map((s) => s / employeeAssessments.length);
                 });
-                const { percentage, radarData } = calculateResults({ scores: avgScores });
+                const { competencyScore, performanceScore, potentialScore, radarData } = calculateResults({ scores: avgScores });
                 aggregateView = (
                     <div className="mb-12 bg-indigo-50 p-10 rounded-[3rem] border-2 border-indigo-100 flex flex-col lg:flex-row items-center gap-10">
                         <div className="text-center lg:text-left">
                             <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest">Aggregate Talent Profile</span>
                             <h4 className="text-3xl font-black text-indigo-900 mt-2">{match.Name}</h4>
                             <p className="text-indigo-400 text-sm mt-1">Calculated from {employeeAssessments.length} unique assessor reviews</p>
-                            <div className="text-7xl font-black text-indigo-600 mt-6">{percentage}%</div>
+                            <div className="flex gap-6 mt-6">
+                                <div>
+                                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Competency</div>
+                                    <div className="text-4xl font-black text-indigo-600">{competencyScore}%</div>
+                                </div>
+                                <div>
+                                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Performance</div>
+                                    <div className="text-4xl font-black text-emerald-600">{performanceScore}%</div>
+                                </div>
+                                <div>
+                                    <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Potential</div>
+                                    <div className="text-4xl font-black text-amber-600">{potentialScore}%</div>
+                                </div>
+                            </div>
                         </div>
                         <div className="flex-grow flex justify-center">
                             <RadarChart data={radarData} width={380} height={380} />
@@ -112,14 +125,27 @@ export const HistoryPage: React.FC<Props> = ({
                         </thead>
                         <tbody className="divide-y divide-slate-50">
                             {filteredIndividual.map((a) => {
-                                const { percentage } = calculateResults(a);
+                                const { competencyScore, performanceScore, potentialScore, isHiPo } = calculateResults(a);
                                 return (
                                     <tr key={a.id} className="hover:bg-indigo-50/20 transition-colors">
                                         <td className="px-10 py-8">
-                                            <div className="font-black text-slate-900">{a.employeeName}</div>
+                                            <div className="flex items-center gap-3">
+                                                <div className="font-black text-slate-900">{a.employeeName}</div>
+                                                {isHiPo && (
+                                                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 text-[9px] font-black uppercase tracking-widest rounded flex items-center gap-1 shadow-sm">
+                                                        <span className="material-symbols-outlined text-[10px]">stars</span> HiPo
+                                                    </span>
+                                                )}
+                                            </div>
                                             <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-1">Assessor: {a.assessorName}</div>
                                         </td>
-                                        <td className="px-10 py-8"><span className="px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest bg-indigo-50 text-indigo-700">{percentage}%</span></td>
+                                        <td className="px-10 py-8">
+                                            <div className="flex gap-2">
+                                                <span className="px-3 py-1.5 rounded-full text-[10px] font-black tracking-widest bg-indigo-50 text-indigo-700">C: {competencyScore}%</span>
+                                                <span className="px-3 py-1.5 rounded-full text-[10px] font-black tracking-widest bg-emerald-50 text-emerald-700">P: {performanceScore}%</span>
+                                                <span className="px-3 py-1.5 rounded-full text-[10px] font-black tracking-widest bg-amber-50 text-amber-700">Po: {potentialScore}%</span>
+                                            </div>
+                                        </td>
                                         <td className="px-10 py-8 text-right"><button onClick={() => { setActiveResultId(a.id); onNavigate("individual-results"); }} className="text-slate-900 font-black text-[10px] uppercase border-b-2 border-slate-900 hover:text-indigo-600 hover:border-indigo-600">Report</button></td>
                                     </tr>
                                 );

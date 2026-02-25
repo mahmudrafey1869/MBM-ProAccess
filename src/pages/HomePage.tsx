@@ -130,7 +130,14 @@ export const HomePage: React.FC<Props> = ({ assessments, onNavigate }) => {
                                 recentAssessments.map((a) => (
                                     <tr key={a.id} className="hover:bg-indigo-50/20 transition-colors group cursor-pointer" onClick={() => onNavigate("individual-results")}>
                                         <td className="px-10 py-8">
-                                            <div className="font-black text-slate-900 group-hover:text-indigo-600 transition-colors">{a.employeeName}</div>
+                                            <div className="flex items-center gap-3">
+                                                <div className="font-black text-slate-900 group-hover:text-indigo-600 transition-colors">{a.employeeName}</div>
+                                                {calculateResults(a).isHiPo && (
+                                                    <span className="px-2 py-0.5 bg-emerald-100/50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase tracking-widest rounded-full flex items-center gap-1 shadow-sm">
+                                                        <span className="material-symbols-outlined text-[10px]">stars</span> HiPo
+                                                    </span>
+                                                )}
+                                            </div>
                                         </td>
                                         <td className="px-10 py-8 text-slate-500 text-sm font-medium">
                                             {EMPLOYEES_LIST.find((e) => e["Associate ID"] === a.employeeId)?.Department || "Corporate"}

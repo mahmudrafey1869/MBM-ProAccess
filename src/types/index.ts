@@ -21,6 +21,7 @@ export interface Section {
     id: number;
     title: string;
     description: string;
+    category: "competency" | "performance" | "potential";
     questions: string[];
     /** examples[questionIndex][scoreIndex] — behavior anchors per question per Likert level */
     examples: string[][];
@@ -74,7 +75,10 @@ export interface RadarDataPoint {
 // ─── Scoring Results ─────────────────────────────────────────────────────────
 
 export interface ScoringResult {
-    percentage: number;
+    competencyScore: number;
+    performanceScore: number;
+    potentialScore: number;
+    isHiPo: boolean;
     totalScore: number;
     radarData: RadarDataPoint[];
 }

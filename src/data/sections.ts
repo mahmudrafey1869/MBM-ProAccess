@@ -22,6 +22,7 @@ export const LIKERT_SCALE = [
 export const SECTIONS: Section[] = [
     {
         id: 1,
+        category: "competency",
         title: "Outcome Ownership",
         description:
             "Evaluate if the individual treats the result as their personal responsibility, regardless of external hurdles or role boundaries.",
@@ -56,6 +57,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 2,
+        category: "competency",
         title: "Anticipation",
         description: "Look for 'fireproofing' instead of 'firefighting.'",
         questions: [
@@ -89,6 +91,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 3,
+        category: "competency",
         title: "Decisiveness",
         description: "Assess the balance between speed and data-backed logic.",
         questions: [
@@ -122,6 +125,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 4,
+        category: "competency",
         title: "Solution Orientation",
         description:
             "Does the individual bring a 'shovel' or just a 'map of the hole'?",
@@ -156,6 +160,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 5,
+        category: "competency",
         title: "Building for Team",
         description:
             "Focus on cross-functional collaboration and 'we over me' mindset.",
@@ -186,6 +191,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 6,
+        category: "competency",
         title: "Driving by System",
         description:
             "Evaluate if they fix the process or just blame the person.",
@@ -220,6 +226,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 7,
+        category: "competency",
         title: "Communication",
         description: "Is information accessible, or is it a 'black box'?",
         questions: [
@@ -253,6 +260,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 8,
+        category: "competency",
         title: "Standards & Discipline",
         description: "Evaluate the internal 'quality bar' the individual sets.",
         questions: [
@@ -286,6 +294,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 9,
+        category: "competency",
         title: "Succession Planning",
         description:
             "Can the team thrive if this person is absent for a month?",
@@ -320,6 +329,7 @@ export const SECTIONS: Section[] = [
     },
     {
         id: 10,
+        category: "competency",
         title: "Learning Agility",
         description: "Assess the speed of adaptation to new information.",
         questions: [
@@ -351,6 +361,58 @@ export const SECTIONS: Section[] = [
             ],
         ],
     },
+    {
+        id: 11,
+        title: "Performance Rating",
+        description: "Evaluate measurable results and business impact over the review period. This is about delivered outcomes, not effort or personality.",
+        category: "performance",
+        questions: [
+            "Results Against Objectives",
+            "Scope & Impact of Contribution"
+        ],
+        examples: [
+            [
+                "Failed to meet the majority of core objectives; significant negative impact.",
+                "Missed several key targets; required intervention to recover.",
+                "Met most agreed objectives within acceptable standards.",
+                "Exceeded multiple key targets; delivered strong measurable results.",
+                "Dramatically outperformed expectations; delivered exceptional, high-impact results."
+            ],
+            [
+                "Impact limited to own tasks; negligible effect on team or organization.",
+                "Contributes at an individual level with limited cross-functional impact.",
+                "Positively impacts team performance and short-term objectives.",
+                "Influences multiple teams or functions; creates measurable business value.",
+                "Enterprise-level impact; materially shifts strategic or financial outcomes."
+            ]
+        ]
+    },
+    {
+        id: 12,
+        title: "Leadership Potential",
+        description: "Evaluate capacity to operate successfully at the next level of complexity, scale, and ambiguity — not just current role performance.",
+        category: "potential",
+        questions: [
+            "Capacity for Increased Complexity",
+            "Growth Trajectory & Leadership Headroom"
+        ],
+        examples: [
+            [
+                "Struggles with current scope; unlikely to scale.",
+                "Can manage slightly expanded scope with heavy support.",
+                "Can handle moderately greater responsibility with structured guidance.",
+                "Demonstrates readiness for significantly broader scope and ambiguity.",
+                "Naturally operates at a level 1–2 roles above current position."
+            ],
+            [
+                "Plateaued; minimal observable growth in capability.",
+                "Slow developmental progress; limited upward mobility.",
+                "Steady growth consistent with role expectations.",
+                "Accelerating growth; visibly expanding leadership range.",
+                "Exponential growth pattern; clear executive-level potential."
+            ]
+        ]
+    }
 ];
 
 // ─── Employee Master List ────────────────────────────────────────────────────

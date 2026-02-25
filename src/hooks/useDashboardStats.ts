@@ -34,8 +34,8 @@ export function useDashboardStats(assessments: AssessmentData[]): DashboardStats
 
         // Average Performance Score
         const totalPercentage = assessments.reduce((acc, assessment) => {
-            const { percentage } = calculateResults(assessment);
-            return acc + percentage;
+            const { competencyScore } = calculateResults(assessment);
+            return acc + competencyScore;
         }, 0);
         const avgScore =
             assessments.length > 0
