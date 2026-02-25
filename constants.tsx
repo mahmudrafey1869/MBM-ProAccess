@@ -2,17 +2,17 @@
 import { Section, Employee } from './types';
 
 export const LIKERT_SCALE = [
-  { value: 1, label: 'Strongly Disagree' },
-  { value: 2, label: 'Disagree' },
-  { value: 3, label: 'Neutral' },
-  { value: 4, label: 'Agree' },
-  { value: 5, label: 'Strongly Agree' }
+  { value: 1, label: 'Very Low' },
+  { value: 2, label: 'Low' },
+  { value: 3, label: 'Average' },
+  { value: 4, label: 'High' },
+  { value: 5, label: 'Very High' }
 ];
 
 export const SECTIONS: Section[] = [
   {
     id: 1,
-    title: "OUTCOME OWNERSHIP (NO EXCUSES)",
+    title: "Outcome Ownership",
     description: "Evaluate if the individual treats the result as their personal responsibility, regardless of external hurdles or role boundaries.",
     questions: [
       "Comprehensive Awareness",
@@ -45,7 +45,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 2,
-    title: "ANTICIPATION & PROACTIVE PROBLEM IDENTIFICATION",
+    title: "Anticipation",
     description: "Look for 'fireproofing' instead of 'firefighting.'",
     questions: [
       "Risk Identification",
@@ -78,7 +78,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 3,
-    title: "DECISIVENESS WITH INFORMED JUDGMENT",
+    title: "Decisiveness",
     description: "Assess the balance between speed and data-backed logic.",
     questions: [
       "Timely Decisions",
@@ -111,7 +111,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 4,
-    title: "SOLUTION ORIENTATION (NOT PROBLEM REPORTING)",
+    title: "Solution Orientation",
     description: "Does the individual bring a 'shovel' or just a 'map of the hole'?",
     questions: [
       "Proposing Alternatives",
@@ -144,7 +144,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 5,
-    title: "BUILDING FOR THE TEAM & ORGANIZATION (BEYOND SELF)",
+    title: "Building for Team",
     description: "Focus on cross-functional collaboration and 'we over me' mindset.",
     questions: [
       "Coordination",
@@ -177,7 +177,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 6,
-    title: "DRIVING BY SYSTEM RATHER THAN INDIVIDUALS",
+    title: "Driving by System",
     description: "Evaluate if they fix the process or just blame the person.",
     questions: [
       "Root Cause Analysis",
@@ -210,7 +210,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 7,
-    title: "CLARITY OF COMMUNICATION & DOCUMENTATION",
+    title: "Communication",
     description: "Is information accessible, or is it a 'black box'?",
     questions: [
       "Precise Instructions",
@@ -243,7 +243,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 8,
-    title: "STANDARDS & SELF-DISCIPLINE",
+    title: "Standards & Discipline",
     description: "Evaluate the internal 'quality bar' the individual sets.",
     questions: [
       "Meeting Deadlines",
@@ -276,7 +276,7 @@ export const SECTIONS: Section[] = [
   },
   {
     id: 9,
-    title: "SUCCESSION PLANNING & LEADERSHIP SUSTAINABILITY",
+    title: "Succession Planning",
     description: "Can the team thrive if this person is absent for a month?",
     questions: [
       "Developing Subordinates",

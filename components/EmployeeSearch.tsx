@@ -33,15 +33,15 @@ export const EmployeeSearch: React.FC<Props> = ({ onSelect, label, placeholder, 
       return;
     }
     const lowerQuery = query.toLowerCase();
-    const filtered = EMPLOYEES_LIST.filter(e => 
-      (e.Name.toLowerCase().includes(lowerQuery) || 
-       e["Associate ID"].toLowerCase().includes(lowerQuery) ||
-       e.Designation.toLowerCase().includes(lowerQuery)) &&
+    const filtered = EMPLOYEES_LIST.filter(e =>
+      (e.Name.toLowerCase().includes(lowerQuery) ||
+        e["Associate ID"].toLowerCase().includes(lowerQuery) ||
+        e.Designation.toLowerCase().includes(lowerQuery)) &&
       !excludeIds.includes(e["Associate ID"])
     );
     // Increase limit to 20 to ensure user can see most candidates
     setResults(filtered.slice(0, 20));
-  }, [query, excludeIds]);
+  }, [query, excludeIds.join(',')]);
 
   return (
     <div className="relative w-full" ref={containerRef}>

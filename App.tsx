@@ -5,26 +5,59 @@ import { Employee, AssessmentData, ComparativeAssessmentData } from './types';
 import { calculateArchetype } from './archetypes';
 import { EmployeeSearch } from './components/EmployeeSearch';
 import { RadarChart } from './components/RadarChart';
+import { LikertCards } from './components/LikertCards';
 
 type View = 'home' | 'individual-setup' | 'manual' | 'individual-form' | 'individual-results' | 'history' | 'comparative-setup' | 'comparative-drag' | 'comparative-results';
 
 
 
+// --- Helper Functions Moved Outside Component to fix TDZ and avoid recreation ---
+const calculateResults = (data: Partial<AssessmentData>) => {
+  let totalScore = 0;
+  let maxScore = 0;
+  const sectionAverages = SECTIONS.map(s => {
+    const scores = data.scores?.[s.id] || [];
+    const sum = Array.isArray(scores) ? scores.reduce((a, b) => a + b, 0) : 0;
+    const avg = Array.isArray(scores) && scores.length > 0 ? sum / scores.length : 0;
+    totalScore += sum;
+    maxScore += s.questions.length * 5;
+    return { axis: s.title, value: avg, id: s.id };
+  });
+  return {
+    percentage: maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0,
+    totalScore,
+    radarData: sectionAverages
+  };
+};
+
+const getScoreForRank = (rank: number, total: number) => {
+  if (total <= 1) return 5;
+  return 5 - ((rank - 1) * (4 / (total - 1)));
+};
+
 export default function App() {
   const [view, setView] = useState<View>('home');
+  const [currentSectionIdx, setCurrentSectionIdx] = useState(0);
+
   const [assessments, setAssessments] = useState<AssessmentData[]>([]);
   const [compAssessments, setCompAssessments] = useState<ComparativeAssessmentData[]>([]);
 
   useEffect(() => {
     fetch('/api/assessments')
-      .then(res => res.json())
-      .then(data => setAssessments(data))
-      .catch(err => console.error('Failed to fetch individual assessments', err));
+      .then(res => res.ok ? res.json() : Promise.reject('Failed to fetch individual'))
+      .then(data => setAssessments(Array.isArray(data) ? data : []))
+      .catch(err => {
+        console.error('Failed to fetch individual assessments', err);
+        setAssessments([]); // Avoid null/undefined crashes
+      });
 
     fetch('/api/comparative')
-      .then(res => res.json())
-      .then(data => setCompAssessments(data))
-      .catch(err => console.error('Failed to fetch comparative assessments', err));
+      .then(res => res.ok ? res.json() : Promise.reject('Failed to fetch comparative'))
+      .then(data => setCompAssessments(Array.isArray(data) ? data : []))
+      .catch(err => {
+        console.error('Failed to fetch comparative assessments', err);
+        setCompAssessments([]); // Avoid null/undefined crashes
+      });
   }, []);
 
   const [assessor, setAssessor] = useState<Employee | null>(null);
@@ -38,11 +71,47 @@ export default function App() {
   const [historySearchAssessor, setHistorySearchAssessor] = useState('');
   const [historySearchEmployee, setHistorySearchEmployee] = useState('');
 
+  // Dashboard Stats
+  const stats = React.useMemo(() => {
+    const now = new Date();
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+
+    const completedThisMonth = assessments.filter(a => a.timestamp >= firstDayOfMonth).length;
+
+    // Average Performance Score
+    const totalPercentage = assessments.reduce((acc, a) => {
+      const { percentage } = calculateResults(a);
+      return acc + percentage;
+    }, 0);
+    const avgScore = assessments.length > 0 ? (totalPercentage / assessments.length).toFixed(1) : "0";
+
+    // Departments Covered
+    const assessedEmployeeIds = new Set(assessments.map(a => a.employeeId));
+    const coveredDepts = new Set();
+    EMPLOYEES_LIST.forEach(e => {
+      if (assessedEmployeeIds.has(e["Associate ID"])) {
+        coveredDepts.add(e.Department);
+      }
+    });
+
+    return {
+      completedThisMonth,
+      pendingReviews: Math.max(0, 12 - completedThisMonth), // Mocked target or dynamic
+      avgScore,
+      departmentsCovered: coveredDepts.size
+    };
+  }, [assessments]);
+
+  const recentAssessments = assessments.slice(0, 5);
 
 
-  const saveIndividualAssessment = () => {
+
+  const saveIndividualAssessment = (providedData?: any) => {
+    // If called by onClick, providedData will be an event object. Ignore it.
+    const hasData = providedData && typeof providedData === 'object' && 'scores' in providedData;
+
     if (!assessor || !targetEmployee) return;
-    const newAssessment: AssessmentData = {
+    const newAssessment: AssessmentData = hasData ? (providedData as AssessmentData) : {
       id: crypto.randomUUID(),
       assessorId: assessor["Associate ID"],
       assessorName: assessor.Name,
@@ -52,8 +121,10 @@ export default function App() {
       timestamp: Date.now(),
       type: 'individual'
     };
-    setAssessments(prev => [newAssessment, ...prev]);
+
+    // Proactively set active ID first
     setActiveResultId(newAssessment.id);
+    setAssessments(prev => [newAssessment, ...prev]);
     setView('individual-results');
 
     fetch('/api/assessments', {
@@ -61,6 +132,30 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newAssessment)
     }).catch(err => console.error('Error saving individual assessment', err));
+  };
+
+  const devFillAssessment = () => {
+    if (!assessor || !targetEmployee) {
+      alert("Please select assessor and candidate first!");
+      return;
+    }
+    const scores: Record<number, number[]> = {};
+    SECTIONS.forEach(s => {
+      scores[s.id] = s.questions.map(() => 4 + Math.round(Math.random()));
+    });
+
+    const newAssessment: AssessmentData = {
+      id: crypto.randomUUID(),
+      assessorId: assessor["Associate ID"],
+      assessorName: assessor.Name,
+      employeeId: targetEmployee["Associate ID"],
+      employeeName: targetEmployee.Name,
+      scores: scores,
+      timestamp: Date.now(),
+      type: 'individual'
+    };
+
+    saveIndividualAssessment(newAssessment);
   };
 
   const saveComparativeAssessment = () => {
@@ -84,27 +179,15 @@ export default function App() {
     }).catch(err => console.error('Error saving comparative assessment', err));
   };
 
-  const calculateResults = (data: Partial<AssessmentData>) => {
-    let totalScore = 0;
-    let maxScore = 0;
-    const sectionAverages = SECTIONS.map(s => {
-      const scores = data.scores?.[s.id] || [];
-      const sum = scores.reduce((a, b) => a + b, 0);
-      const avg = scores.length > 0 ? sum / scores.length : 0;
-      totalScore += sum;
-      maxScore += (scores.length || 1) * 5;
-      return { axis: s.title, value: avg, id: s.id };
-    });
-    return {
-      percentage: maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0,
-      totalScore,
-      radarData: sectionAverages
-    };
-  };
-
-  const getScoreForRank = (rank: number, total: number) => {
-    if (total <= 1) return 5;
-    return 5 - ((rank - 1) * (4 / (total - 1)));
+  const resetApp = () => {
+    setAssessor(null);
+    setTargetEmployee(null);
+    setCurrentIndividualScores({});
+    setTargetEmployees([]);
+    setCompStep(0);
+    setCompRankings({});
+    setCurrentSectionIdx(0);
+    setView('home');
   };
 
   const renderBackButton = (target: View) => (
@@ -148,39 +231,172 @@ export default function App() {
   );
 
   const renderHome = () => (
-    <div className="max-w-6xl mx-auto px-4 py-16">
-      <header className="mb-16 text-center">
-        <div className="inline-block px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-xs font-black uppercase tracking-[0.2em] mb-4">Enterprise Edition</div>
-        <h1 className="text-5xl font-black text-slate-900 mb-4 tracking-tight">MBM ProAccess</h1>
-        <p className="text-slate-500 text-xl max-w-2xl mx-auto leading-relaxed">Executive talent benchmarking & assessment platform.</p>
-      </header>
-      <div className="grid md:grid-cols-3 gap-8">
-        {[
-          { id: 'individual-setup', title: 'Individual', subtitle: 'Detailed Review', desc: '10-dimension evaluation of a specific candidate.', icon: '👤' },
-          { id: 'comparative-setup', title: 'Comparative', subtitle: 'Relative Ranking', desc: 'Benchmark multiple candidates together.', icon: '📊' },
-          { id: 'history', title: 'Archive', subtitle: 'History & Analytics', desc: 'Access stored records and cross-assessor data.', icon: '📜' }
-        ].map(card => (
-          <button key={card.id} onClick={() => setView(card.id as View)} className="group relative bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100 hover:shadow-2xl transition-all text-left flex flex-col h-full overflow-hidden">
-            <div className="absolute top-0 right-0 p-8 opacity-5 text-8xl font-black">{card.icon}</div>
-            <div className="text-xs font-bold text-indigo-500 uppercase tracking-widest mb-2">{card.subtitle}</div>
-            <h3 className="text-2xl font-black text-slate-900 mb-4">{card.title}</h3>
-            <p className="text-slate-500 text-sm leading-relaxed">{card.desc}</p>
-          </button>
-        ))}
-      </div>
+    <div className="max-w-7xl mx-auto px-4 py-12 space-y-20">
+      {/* Hero Section */}
+      <section className="relative bg-white rounded-[3rem] p-12 lg:p-16 border border-slate-100 shadow-sm overflow-hidden flex flex-col lg:flex-row items-center gap-12">
+        <div className="flex-1 space-y-8 relative z-10">
+          <div className="space-y-4">
+            <span className="text-xs font-black text-indigo-600 uppercase tracking-[0.3em] mb-4 block">MBM Group HR Portal</span>
+            <h1 className="text-5xl lg:text-6xl font-black text-slate-900 leading-tight">
+              Welcome to MBM <br /><span className="text-indigo-600">ProAssess</span>
+            </h1>
+            <p className="text-slate-500 text-lg max-w-xl leading-relaxed">
+              Streamlining manager evaluations and professional performance reviews for MBM Group. Access your assessment tools and track leadership growth in one place.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-4">
+            <button onClick={() => setView('individual-setup')} className="px-10 py-5 bg-indigo-600 text-white rounded-2xl font-black uppercase tracking-widest hover:bg-indigo-700 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-indigo-200/50 flex items-center gap-2">
+              <span className="text-xl">⊕</span> New Assessment
+            </button>
+            <button className="px-10 py-5 bg-slate-50 text-slate-600 rounded-2xl font-black uppercase tracking-widest hover:bg-slate-100 transition-all border border-slate-200">
+              View Documentation
+            </button>
+          </div>
+        </div>
+        <div className="flex-1 w-full max-w-md lg:max-w-xl">
+          <div className="aspect-[4/3] bg-indigo-50 rounded-[2.5rem] border border-indigo-100 flex items-center justify-center relative overflow-hidden group">
+            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 to-transparent"></div>
+            {/* Abstract Graphic */}
+            <div className="relative z-10 flex flex-col items-center gap-6 group-hover:scale-110 transition-transform duration-700">
+              <div className="w-24 h-24 bg-indigo-600 rounded-3xl flex items-center justify-center text-white text-4xl shadow-2xl shadow-indigo-600/40">
+                📊
+              </div>
+              <div className="flex gap-2">
+                <div className="w-12 h-2 bg-indigo-200 rounded-full"></div>
+                <div className="w-24 h-2 bg-indigo-300 rounded-full"></div>
+                <div className="w-16 h-2 bg-indigo-200 rounded-full"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Core Tools */}
+      <section className="space-y-10">
+        <div className="flex items-center gap-4">
+          <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white text-xs">▩</div>
+          <h2 className="text-3xl font-black text-slate-900">Core Assessment Tools</h2>
+        </div>
+        <div className="grid md:grid-cols-3 gap-8">
+          {[
+            { id: 'individual-setup', title: 'Individual Assessment', subtitle: 'Detailed Candidate Review', desc: 'Start a comprehensive review for a single manager. Evaluate key performance indicators and soft skills.', icon: '👤', color: 'bg-blue-50' },
+            { id: 'comparative-setup', title: 'Comparative Assessment', subtitle: 'Relative Team Ranking', desc: 'Perform side-by-side performance analysis of multiple team leads to identify potential leaders.', icon: '📊', color: 'bg-indigo-50' },
+            { id: 'history', title: 'Assessment History', subtitle: 'Archives & Analytics', desc: 'Access and export historical reports. Track progress over fiscal quarters and download PDF summaries.', icon: '📜', color: 'bg-slate-50' }
+          ].map(card => (
+            <button key={card.id} onClick={() => setView(card.id as View)} className="group bg-white p-10 rounded-[3rem] shadow-sm border border-slate-100 hover:shadow-2xl hover:border-indigo-200 transition-all text-left flex flex-col h-full">
+              <div className={`w-14 h-14 ${card.color} rounded-2xl flex items-center justify-center text-2xl mb-8 group-hover:scale-110 transition-transform`}>{card.icon}</div>
+              <h3 className="text-2xl font-black text-slate-900 mb-2">{card.title}</h3>
+              <p className="text-slate-500 text-sm leading-relaxed mb-8 flex-grow">{card.desc}</p>
+              <div className="text-[10px] font-black text-indigo-600 uppercase tracking-widest flex items-center gap-2 group-hover:gap-4 transition-all">
+                Enter Module <span className="text-lg">→</span>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Stats Dashboard */}
+      <section className="space-y-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white text-xs">⊞</div>
+            <h2 className="text-3xl font-black text-slate-900">Quick Stats Dashboard</h2>
+          </div>
+          <button onClick={() => setView('history')} className="text-indigo-600 font-bold text-sm hover:underline">Full Analytics Report</button>
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            { label: 'Completed (This Month)', value: stats.completedThisMonth, change: '+12%', color: 'text-emerald-500' },
+            { label: 'Pending Reviews', value: stats.pendingReviews, detail: 'In progress', color: 'text-indigo-500' },
+            { label: 'Avg. Performance Score', value: stats.avgScore, detail: '/ 100', color: 'text-slate-900' },
+            { label: 'Departments Covered', value: stats.departmentsCovered, detail: 'Active units', color: 'text-slate-900' }
+          ].map((stat, i) => (
+            <div key={i} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block mb-4">{stat.label}</span>
+              <div className="flex items-end gap-3">
+                <span className="text-4xl font-black text-slate-900">{stat.value}</span>
+                {stat.change && <span className={`text-xs font-bold ${stat.color} mb-1.5`}>{stat.change}</span>}
+                {stat.detail && <span className="text-[10px] font-bold text-slate-400 mb-1.5 uppercase">{stat.detail}</span>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Recent Activity */}
+      <section className="space-y-10">
+        <div className="flex items-center gap-4">
+          <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white text-xs">≡</div>
+          <h2 className="text-3xl font-black text-slate-900">Recent Assessments</h2>
+        </div>
+        <div className="bg-white rounded-[3rem] shadow-sm border border-slate-100 overflow-hidden">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="bg-slate-50/50 text-slate-400 text-[10px] font-black uppercase tracking-[0.3em]">
+                <th className="px-10 py-6">Manager Name</th>
+                <th className="px-10 py-6">Department</th>
+                <th className="px-10 py-6">Date</th>
+                <th className="px-10 py-6 text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-50">
+              {recentAssessments.length > 0 ? (
+                recentAssessments.map(a => (
+                  <tr key={a.id} className="hover:bg-indigo-50/20 transition-colors group cursor-pointer" onClick={() => { setActiveResultId(a.id); setView('individual-results'); }}>
+                    <td className="px-10 py-8">
+                      <div className="font-black text-slate-900 group-hover:text-indigo-600 transition-colors">{a.employeeName}</div>
+                    </td>
+                    <td className="px-10 py-8 text-slate-500 text-sm font-medium">
+                      {EMPLOYEES_LIST.find(e => e["Associate ID"] === a.employeeId)?.Department || "Corporate"}
+                    </td>
+                    <td className="px-10 py-8 text-slate-400 text-sm">
+                      {new Date(a.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </td>
+                    <td className="px-10 py-8 text-right">
+                      <span className="px-4 py-1.5 rounded-full text-[10px] font-black tracking-widest bg-emerald-50 text-emerald-600 uppercase">Completed</span>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={4} className="px-10 py-20 text-center text-slate-400 font-medium italic">
+                    No recent assessments found. Start a new one above.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="pt-20 pb-12 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-8 text-slate-400 text-xs font-bold uppercase tracking-widest">
+        <div className="flex items-center gap-3">
+          <div className="w-6 h-6 bg-slate-200 rounded flex items-center justify-center text-[10px] text-white">PA</div>
+          © 2026 MBM Group. All rights reserved.
+        </div>
+        <div className="flex gap-8">
+          <a href="#" className="hover:text-indigo-600 transition-colors">Privacy Policy</a>
+          <a href="#" className="hover:text-indigo-600 transition-colors">Terms of Service</a>
+          <a href="#" className="hover:text-indigo-600 transition-colors">Support</a>
+        </div>
+      </footer>
     </div>
   );
 
-  // FIX: Added the missing renderIndividualForm function
   const renderIndividualForm = () => {
-    const isComplete = SECTIONS.every(s =>
-      currentIndividualScores[s.id] && currentIndividualScores[s.id].length === s.questions.length
+    const section = SECTIONS[currentSectionIdx];
+    const isSectionComplete = currentIndividualScores[section.id] &&
+      currentIndividualScores[section.id].length === section.questions.length &&
+      currentIndividualScores[section.id].every(val => val > 0);
+
+    const isAllComplete = SECTIONS.every(s =>
+      currentIndividualScores[s.id] && currentIndividualScores[s.id].length === s.questions.length && currentIndividualScores[s.id].every(val => val > 0)
     );
 
     const handleScoreChange = (sectionId: number, questionIndex: number, value: number) => {
       setCurrentIndividualScores(prev => {
         const sectionScores = [...(prev[sectionId] || [])];
-        // Ensure array is padded if some scores were skipped
         while (sectionScores.length < SECTIONS.find(s => s.id === sectionId)!.questions.length) {
           sectionScores.push(0);
         }
@@ -189,72 +405,159 @@ export default function App() {
       });
     };
 
+    const { percentage, radarData } = calculateResults({ scores: currentIndividualScores });
+
     return (
-      <div className="max-w-4xl mx-auto py-12 px-4 animate-in fade-in">
+      <div className="max-w-[1600px] mx-auto py-8 px-8 animate-in fade-in">
         {renderBackButton('individual-setup')}
-        <div className="mb-10">
-          <h2 className="text-4xl font-black text-slate-900 tracking-tight">Assessment Form</h2>
-          <p className="text-slate-500 mt-2 font-bold uppercase text-xs tracking-widest">
-            Assessing <span className="text-indigo-600">{targetEmployee?.Name}</span>
-          </p>
+
+        {/* DEV BACKDOOR */}
+        <button
+          onClick={devFillAssessment}
+          className="fixed bottom-8 right-8 z-[100] bg-yellow-400 hover:bg-yellow-500 text-slate-900 font-black px-6 py-4 rounded-2xl shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
+        >
+          <span className="text-xl">🧪</span>
+          <span className="text-xs uppercase tracking-widest">Dev: Auto-Fill</span>
+        </button>
+
+        {/* Assessee Info Bar */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex items-center gap-6 mb-8">
+          <div className="flex items-center gap-4 border-r border-slate-100 dark:border-slate-800 pr-6">
+            <div className="size-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 font-bold">
+              {targetEmployee?.Name.charAt(0)}
+            </div>
+            <div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Assessee Name</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">{targetEmployee?.Name}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4 border-r border-slate-100 dark:border-slate-800 pr-6">
+            <div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Department</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">{targetEmployee?.Department}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            <div>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Designation</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white">{targetEmployee?.Designation}</p>
+            </div>
+          </div>
         </div>
 
-        <div className="space-y-12">
-          {SECTIONS.map((section) => (
-            <section key={section.id} className="bg-white rounded-[3rem] shadow-sm border border-slate-100 overflow-hidden">
-              <div className="p-10 border-b border-slate-50 bg-slate-50/30">
-                <h3 className="text-2xl font-black text-slate-900 mb-2">{section.title}</h3>
-                <p className="text-slate-500 text-sm italic">{section.description}</p>
+        <div className="flex flex-col lg:flex-row gap-8 items-start relative">
+          {/* Main Content - Single Section View */}
+          <div className="w-full lg:w-2/3 space-y-8">
+            <section className="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 p-10 shadow-sm min-h-[600px] flex flex-col">
+              <div className="mb-10">
+                <span className="inline-flex items-center px-3 py-1 rounded-md bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 text-[10px] font-black uppercase tracking-widest mb-4">
+                  Dimension {currentSectionIdx + 1 < 10 ? `0${currentSectionIdx + 1}` : currentSectionIdx + 1}
+                </span>
+                <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">{section.title}</h1>
+                <p className="text-slate-500 dark:text-slate-400 mt-3 max-w-2xl text-lg leading-relaxed">{section.description}</p>
               </div>
-              <div className="p-10 space-y-10">
-                {section.questions.map((q, qIdx) => (
-                  <div key={qIdx} className="space-y-6">
-                    <p className="text-slate-700 font-bold">{q}</p>
-                    <div className="grid grid-cols-5 gap-3">
-                      {LIKERT_SCALE.map((scale, sIdx) => (
-                        <div key={scale.value} className="flex flex-col h-full">
-                          <button
-                            onClick={() => handleScoreChange(section.id, qIdx, scale.value)}
-                            className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all h-20 ${currentIndividualScores[section.id]?.[qIdx] === scale.value
-                              ? 'bg-indigo-600 border-indigo-600 text-white shadow-lg'
-                              : 'bg-white border-slate-100 text-slate-400 hover:border-indigo-200'
-                              }`}
-                          >
-                            <span className="text-xl font-black mb-1">{scale.value}</span>
-                            <span className="text-[8px] font-black uppercase tracking-widest text-center leading-tight">
-                              {scale.label}
-                            </span>
-                          </button>
-                          {section.examples && section.examples[qIdx] && (
-                            <div className={`mt-3 p-3 rounded-xl text-[10px] leading-relaxed italic transition-colors h-24 overflow-y-auto ${currentIndividualScores[section.id]?.[qIdx] === scale.value
-                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-100'
-                              : 'bg-slate-50 text-slate-500 border border-transparent'
-                              }`}>
-                              {section.examples[qIdx][sIdx]}
-                            </div>
-                          )}
-                        </div>
-                      ))}
+
+              <div className="space-y-12 flex-grow">
+                {section.questions.map((q, qIdx) => {
+                  const currentScore = currentIndividualScores[section.id]?.[qIdx] || 0;
+                  return (
+                    <div key={qIdx} className="space-y-6">
+                      <h3 className="text-xl font-bold text-slate-800 dark:text-slate-200">{qIdx + 1}. {q}</h3>
+                      <LikertCards
+                        name={`q-${section.id}-${qIdx}`}
+                        value={currentScore}
+                        onChange={(val) => handleScoreChange(section.id, qIdx, val)}
+                        examples={section.examples[qIdx]}
+                      />
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
+
+              {/* Navigation Bar */}
+              <div className="flex items-center justify-between mt-16 pt-8 border-t border-slate-50 dark:border-slate-800/50">
+                <button
+                  onClick={() => setCurrentSectionIdx(prev => Math.max(0, prev - 1))}
+                  disabled={currentSectionIdx === 0}
+                  className={`flex items-center gap-2 px-8 py-4 font-bold text-sm border-2 rounded-2xl transition-all ${currentSectionIdx === 0
+                    ? 'border-slate-100 text-slate-300 cursor-not-allowed'
+                    : 'border-slate-200 text-slate-500 hover:border-slate-400 hover:text-slate-900 dark:border-slate-800 dark:hover:text-white'
+                    }`}
+                >
+                  <span className="text-lg">←</span> Previous Criteria
+                </button>
+
+                <div className="flex items-center gap-6">
+                  <p className="text-xs font-black text-slate-400 uppercase tracking-widest hidden xl:block">
+                    {section.title} • {currentSectionIdx + 1}/10
+                  </p>
+
+                  {currentSectionIdx < SECTIONS.length - 1 ? (
+                    <button
+                      disabled={!isSectionComplete}
+                      onClick={() => setCurrentSectionIdx(prev => prev + 1)}
+                      className={`px-10 py-5 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-xl flex items-center gap-3 ${isSectionComplete
+                        ? 'bg-indigo-600 text-white shadow-indigo-200/50 hover:bg-indigo-700 hover:-translate-y-0.5'
+                        : 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                        }`}
+                    >
+                      Next Section <span className="text-lg">→</span>
+                    </button>
+                  ) : (
+                    <button
+                      disabled={!isAllComplete}
+                      onClick={saveIndividualAssessment}
+                      className={`px-10 py-5 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-xl ${isAllComplete
+                        ? 'bg-slate-900 text-white shadow-slate-200/50 hover:bg-indigo-600 hover:-translate-y-0.5'
+                        : 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                        }`}
+                    >
+                      Finalize Report
+                    </button>
+                  )}
+                </div>
               </div>
             </section>
-          ))}
-        </div>
-
-        <div className="mt-16 bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-xl flex justify-between items-center">
-          <div className="text-sm font-bold text-slate-400">
-            {isComplete ? 'All dimensions evaluated' : 'Please complete all dimensions to finalize'}
           </div>
-          <button
-            disabled={!isComplete}
-            onClick={saveIndividualAssessment}
-            className={`px-12 py-5 rounded-2xl font-black text-sm uppercase tracking-widest transition-all ${isComplete ? 'bg-slate-900 text-white shadow-2xl hover:bg-indigo-600' : 'bg-slate-100 text-slate-300 cursor-not-allowed'
-              }`}
-          >
-            Finalize Report
-          </button>
+
+          {/* Sticky Radar Sidebar */}
+          <aside className="w-full lg:w-1/3 static lg:sticky lg:top-28 space-y-6">
+            <div className="bg-white dark:bg-slate-900 rounded-[2.5rem] border border-slate-200 dark:border-slate-800 p-8 shadow-sm text-center">
+              <div className="mb-8">
+                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-1">Live Profile</h4>
+                <p className="text-lg font-bold text-slate-900 dark:text-white">Competency Visualization</p>
+              </div>
+
+              <div className="flex justify-center mb-8 relative">
+                {/* Background decorative glow for the chart */}
+                <div className="absolute inset-0 bg-indigo-500/5 blur-[40px] rounded-full pointer-events-none"></div>
+                <RadarChart data={radarData} width={320} height={320} />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase">Average Score</span>
+                  <span className="text-xl font-black text-indigo-600">{(percentage / 20).toFixed(1)} / 5.0</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800">
+                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Completion</span>
+                    <span className="text-lg font-black text-slate-700 dark:text-slate-200">{percentage}%</span>
+                  </div>
+                  <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-indigo-600">
+                    <span className="block text-[9px] font-black text-slate-400 uppercase mb-1">Status</span>
+                    <span className="text-xs font-black uppercase tracking-tighter">{isAllComplete ? 'Ready' : 'In Progress'}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8 pt-6 border-t border-slate-50 dark:border-slate-800">
+                <p className="text-[10px] text-slate-400 leading-relaxed italic font-medium">
+                  "Profile updates in real-time as you refine the executive assessment markers."
+                </p>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     );
@@ -262,65 +565,149 @@ export default function App() {
 
   const renderIndividualResults = () => {
     const res = assessments.find(a => a.id === activeResultId) || assessments[0];
-    if (!res) return null;
-    const { percentage, radarData } = calculateResults(res);
-    const archetype = calculateArchetype(res.scores);
+
+    if (!res) {
+      return (
+        <div className="min-h-screen bg-slate-900 flex items-center justify-center text-white">
+          <div className="text-center animate-pulse">
+            <h2 className="text-2xl font-black mb-4 uppercase tracking-widest">Generating Your Report...</h2>
+            <p className="text-slate-400">Syncing assessment data across systems.</p>
+          </div>
+        </div>
+      );
+    }
+
+    const { percentage, radarData } = calculateResults({ scores: res.scores });
+    const currentArchetype = calculateArchetype(res.scores);
+
+    if (!currentArchetype) return null;
 
     return (
-      <div className="max-w-5xl mx-auto py-12 px-4 animate-in zoom-in-95">
-        <div className="flex justify-between items-center mb-12">
-          <div>
-            <h2 className="text-3xl font-black text-slate-900">Assessment Insight</h2>
-            <p className="text-slate-400 text-sm">Employee: {res.employeeName}</p>
+      <div className="min-h-screen bg-slate-900 text-white animate-in fade-in relative">
+        {/* Navigation Bar */}
+        <div className="max-w-7xl mx-auto px-6 py-8 flex justify-between items-center relative z-10 print:hidden">
+          <button
+            onClick={() => setView('home')}
+            className="flex items-center gap-2 text-indigo-400 hover:text-white transition-colors uppercase tracking-widest text-xs font-bold px-6 py-3 rounded-full border border-white/10 hover:border-white/20 hover:bg-white/5"
+          >
+            <span>←</span> Return Home
+          </button>
+          <div className="flex gap-4">
+            <button
+              onClick={() => window.print()}
+              className="px-8 py-3 rounded-full bg-white text-slate-900 font-bold uppercase tracking-widest text-xs shadow-xl shadow-white/10 hover:scale-105 active:scale-95 transition-all"
+            >
+              Download Full Report
+            </button>
+            <button
+              onClick={() => resetApp()}
+              className="px-8 py-3 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold uppercase tracking-widest text-xs shadow-xl transition-all"
+            >
+              New Assessment
+            </button>
           </div>
-          <button onClick={() => setView('home')} className="px-8 py-3 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest">Return Home</button>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-8 mb-12">
-          <div className="bg-indigo-900 text-white p-12 rounded-[3rem] shadow-2xl flex flex-col items-center justify-center text-center">
-            <h3 className="text-xs font-black text-indigo-300 mb-4 uppercase tracking-[0.4em]">Index Score</h3>
-            <div className="text-[10rem] font-black leading-none mb-6 tabular-nums">{percentage}%</div>
-          </div>
-          <div className="bg-white p-6 rounded-[3rem] shadow-sm border border-slate-100 flex items-center justify-center">
-            <RadarChart data={radarData} width={400} height={400} />
-          </div>
-        </div>
+        {/* Gamified Split-Screen Reveal */}
+        <div className="max-w-7xl mx-auto px-6 pb-24 grid grid-cols-1 lg:grid-cols-2 gap-16 lg:gap-24 relative z-10 mt-6 lg:min-h-[75vh] items-center">
 
-        <div className="bg-slate-900 text-white rounded-[2.5rem] shadow-2xl overflow-hidden mb-12">
-          <div className="p-10 border-b border-white/10 relative overflow-hidden">
-            <div className="absolute top-0 right-0 p-8 opacity-5 text-8xl font-black pointer-events-none">⭐</div>
-            <h3 className="text-xs font-black text-indigo-400 uppercase tracking-widest mb-2">Leadership Archetype</h3>
-            <h2 className="text-4xl font-black mb-3">{archetype.name}</h2>
-            <p className="text-lg text-slate-300 italic font-serif">"{archetype.tagline}"</p>
-          </div>
-          <div className="p-10 grid md:grid-cols-2 gap-8">
+          {/* Left Column: The Archetype Identity */}
+          <div className="space-y-8 animate-in slide-in-from-left-8 duration-700 ease-out">
+            <div className="inline-flex items-center gap-3 px-5 py-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-200">
+              <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+              <span className="text-[10px] sm:text-xs uppercase tracking-[0.2em] font-black">Identity Confirmed</span>
+            </div>
+
             <div>
-              <h4 className="text-sm font-black text-indigo-300 uppercase tracking-widest mb-3">Narrative Feedback</h4>
-              <p className="text-slate-300 leading-relaxed text-sm">{archetype.feedback}</p>
+              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-black leading-tight tracking-tighter text-transparent bg-clip-text bg-gradient-to-br from-white via-slate-200 to-indigo-300 drop-shadow-sm pb-2">
+                {currentArchetype.name}
+              </h1>
+              <p className="text-xl sm:text-2xl text-indigo-300 mt-6 font-medium italic border-l-4 border-indigo-500 pl-6 py-2 leading-relaxed">
+                "{currentArchetype.tagline}"
+              </p>
             </div>
-            <div className="bg-white/5 rounded-2xl p-6 border border-white/10">
-              <h4 className="text-sm font-black text-emerald-400 uppercase tracking-widest mb-3">Development Path</h4>
-              <p className="text-slate-300 leading-relaxed text-sm">{archetype.developmentPath}</p>
-            </div>
-          </div>
-        </div>
 
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 overflow-hidden shadow-sm">
-          <div className="px-10 py-6 border-b border-slate-50 bg-slate-50/50">
-            <h3 className="font-black text-sm uppercase tracking-widest">Dimension Scoring Detail</h3>
+            {/* Feedback Grid */}
+            <div className="grid grid-cols-1 gap-6 mt-12 pt-8 border-t border-white/10">
+              <div className="bg-white/5 backdrop-blur-md rounded-[2rem] p-8 border border-white/10 hover:border-indigo-500/30 transition-colors">
+                <h3 className="text-xs uppercase font-black tracking-widest text-slate-400 mb-4 flex items-center gap-2">
+                  <span className="text-indigo-400">❖</span> Assessor Evaluation Summary
+                </h3>
+                <p className="text-slate-300 leading-relaxed font-medium">
+                  {currentArchetype.feedback}
+                </p>
+              </div>
+              <div className="bg-gradient-to-br from-indigo-900/40 to-indigo-500/10 backdrop-blur-md rounded-[2rem] p-8 border border-indigo-500/20 hover:border-indigo-400/50 transition-colors">
+                <h3 className="text-xs uppercase font-black tracking-widest text-indigo-300 mb-4 flex items-center gap-2">
+                  <span className="text-indigo-400">⟡</span> Recommended Action Path
+                </h3>
+                <p className="text-indigo-100/90 leading-relaxed font-medium">
+                  {currentArchetype.developmentPath}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="p-10 grid gap-6 sm:grid-cols-2">
-            {radarData.map(d => (
-              <div key={d.axis} className="flex justify-between items-center p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                <span className="text-sm font-bold text-slate-600">{d.axis}</span>
-                <div className="flex items-center gap-3">
-                  <span className="text-xl font-black text-indigo-600">{d.value.toFixed(1)}</span>
-                  <span className="text-xs text-slate-400 font-bold">/ 5.0</span>
+
+          {/* Right Column: The Data Matrix */}
+          <div className="relative animate-in zoom-in-95 duration-1000 ease-out delay-150">
+            {/* Background Glow */}
+            <div className="absolute inset-0 bg-indigo-500/20 blur-[100px] rounded-full pointer-events-none scale-150"></div>
+
+            <div className="bg-[#0f172a]/80 backdrop-blur-xl rounded-[3rem] p-8 sm:p-12 border border-slate-700/50 shadow-2xl relative">
+
+              {/* Decorative corner elements */}
+              <div className="absolute top-0 left-0 w-8 h-8 border-t-2 border-l-2 border-indigo-500 rounded-tl-[3rem] translate-x-4 translate-y-4 opacity-50"></div>
+              <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-indigo-500 rounded-br-[3rem] -translate-x-4 -translate-y-4 opacity-50"></div>
+
+              <div className="flex justify-between items-center mb-10">
+                <h3 className="text-xs uppercase font-black tracking-widest text-slate-400">Biometric Profile</h3>
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-500 bg-slate-900/50 px-4 py-2 rounded-full border border-white/5">
+                  <span className="w-2 h-2 border border-slate-400 border-dashed rounded-full"></span>
+                  Avg Benchmark
                 </div>
               </div>
-            ))}
+
+              <div className="flex justify-center -mr-8 min-h-[400px]">
+                <RadarChart data={radarData} width={450} height={450} showBenchmark={true} />
+              </div>
+
+              {/* Quantitative Breakdown Grid (shows all 10) */}
+              <div className="grid grid-cols-2 gap-4 mt-8 pt-8 border-t border-white/5 h-64 overflow-y-auto pr-2 custom-scrollbar">
+                {radarData.map((d, i) => (
+                  <div key={i} className="bg-white/5 p-4 rounded-2xl flex justify-between items-center group hover:bg-white/10 transition-colors">
+                    <span className="text-[10px] sm:text-xs uppercase tracking-wider font-bold text-slate-400 group-hover:text-slate-200 truncate pr-2" title={d.axis}>{d.axis}</span>
+                    <span className="text-lg font-black text-indigo-400">{d.value.toFixed(1)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
+
         </div>
+
+        {/* Print-specific styles hidden on screen */}
+        <style>{`
+            @media print {
+               body { 
+                  margin: 0; padding: 0; 
+                  background-color: white !important; 
+                  color: black !important;
+                  -webkit-print-color-adjust: exact; 
+                  print-color-adjust: exact;
+               }
+               h1 { color: #1e1b4b !important; }
+               .text-slate-300, .text-indigo-100\\/90, .text-slate-400 { color: #334155 !important; }
+               .text-indigo-300, .text-indigo-400 { color: #4338ca !important; }
+               .bg-slate-900, .bg-\\[\\#0f172a\\]\\/80 { background-color: #f8fafc !important; }
+               .bg-white\\/5 { background-color: #f1f5f9 !important; border: 1px solid #e2e8f0; }
+               .border-white\\/5, .border-white\\/10 { border-color: #e2e8f0 !important; }
+               .custom-scrollbar { overflow: visible !important; height: auto !important; }
+            }
+            .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+            .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 10px; }
+            .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(99,102,241,0.5); border-radius: 10px; }
+            .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(99,102,241,0.8); }
+         `}</style>
       </div>
     );
   };
@@ -626,10 +1013,28 @@ export default function App() {
     <div className="min-h-screen bg-slate-50/30 font-sans text-slate-900">
       <nav className="sticky top-0 z-[60] w-full bg-white/70 backdrop-blur-2xl border-b border-slate-200/50 px-4">
         <div className="max-w-7xl mx-auto h-20 flex items-center justify-between">
-          <div className="flex items-center space-x-4 cursor-pointer group" onClick={() => setView('home')}>
-            <div className="w-11 h-11 bg-slate-900 rounded-[1rem] flex items-center justify-center text-white font-black text-lg group-hover:rotate-12 transition-transform shadow-lg">PA</div>
-            <span className="font-black text-slate-900 tracking-tighter text-2xl">PRO<span className="text-indigo-600">ACCESS</span></span>
+          <div className="flex items-center gap-8">
+            <div className="flex items-center space-x-4 cursor-pointer group" onClick={() => setView('home')}>
+              <div className="w-11 h-11 bg-slate-900 rounded-[1rem] flex items-center justify-center text-white font-black text-lg group-hover:rotate-12 transition-transform shadow-lg">PA</div>
+              <span className="font-black text-slate-900 tracking-tighter text-2xl">PRO<span className="text-indigo-600">ACCESS</span></span>
+            </div>
+
+            {view === 'individual-form' && (
+              <>
+                <div className="h-8 w-px bg-slate-200 hidden md:block"></div>
+                <div className="hidden md:flex flex-col">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Progress</span>
+                    <span className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest">Step {currentSectionIdx + 1} of 10</span>
+                  </div>
+                  <div className="w-48 h-1.5 bg-slate-100 rounded-full mt-1 overflow-hidden">
+                    <div className="bg-indigo-600 h-full transition-all duration-500" style={{ width: `${(currentSectionIdx + 1) * 10}%` }}></div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
+
           <button onClick={() => setView('history')} className="text-[10px] font-black text-slate-500 hover:text-indigo-600 uppercase tracking-[0.2em]">Stored Archives</button>
         </div>
       </nav>
